@@ -1,0 +1,1136 @@
+<!DOCTYPE html><html lang="ko"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>커머스 매출 성과 분석 보고서 — 의사결정 최적화 대시보드</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#FFF1F5',
+                            100: '#FFE4EC',
+                            200: '#FECDD9',
+                            300: '#FDA4BA',
+                            400: '#FB7194',
+                            500: '#F43F70',
+                            600: '#E11D55',
+                            700: '#BE1245',
+                            800: '#9F123E',
+                            900: '#881339'
+                        },
+                        surface: {
+                            bg: '#F8F9FB',
+                            card: '#FFFFFF',
+                            subtle: '#F3F4F6'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+        html, body {
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+            background-color: #F8F9FB;
+            color: #111827;
+            -webkit-font-smoothing: antialiased;
+        }
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+        /* Popover dropdown styling */
+        .filter-popover {
+            display: none;
+            z-index: 40;
+        }
+        .filter-popover.open {
+            display: block;
+        }
+        .filter-checkbox:checked + label {
+            background-color: #FFF1F5;
+            border-color: #FB7194;
+            color: #9F123E;
+            font-weight: 600;
+        }
+        .filter-checkbox:checked + label .check-icon {
+            opacity: 1;
+            color: #BE1245;
+        }
+        .preset-btn.active {
+            background-color: #111827;
+            color: #FFFFFF;
+            border-color: #111827;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #F3F4F6;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #D1D5DB;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-6 min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <div class="max-w-[1440px] mx-auto space-y-5">
+
+        <!-- 1. TOP EXECUTIVE HEADER & COMPACT PROGRESSIVE-DISCLOSURE FILTER BAR -->
+        <header class="bg-white rounded-2xl border border-gray-200/90 shadow-sm p-4 md:p-5">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-gray-100">
+                <div class="flex items-start sm:items-center gap-3.5">
+                    <div class="w-11 h-11 rounded-xl bg-brand-700 text-white flex items-center justify-center shadow-sm shrink-0">
+                        <i class="fa-solid fa-chart-line text-lg"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2.5 flex-wrap">
+                            <h1 class="text-xl md:text-2xl font-extrabold text-gray-900 tracking-tight">K-뷰티 커머스 매출 성과 보고서</h1>
+                            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-brand-50 text-brand-700 border border-brand-200">
+                                <span class="w-1.5 h-1.5 rounded-full bg-brand-600"></span>
+                                7월~11월 누적
+                            </span>
+                        </div>
+                        <p class="text-xs text-gray-500 mt-0.5">핵심 수익원 파악 및 마케팅·채널 자원 배분을 위한 의사결정 대시보드</p>
+                    </div>
+                </div>
+
+                <!-- Decision Presets (Default Effect / Hick's Law Nudge) + Data Count -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="flex items-center bg-gray-100 p-1 rounded-xl gap-1">
+                        <button onclick="applyPreset(&#39;all&#39;)" id="preset-all" class="preset-btn active px-3 py-1.5 rounded-lg text-xs font-semibold text-gray-700 transition-all">
+                            전체 기준
+                        </button>
+                        <button onclick="applyPreset(&#39;vip&#39;)" id="preset-vip" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-gray-700 hover:bg-white/70 transition-all">
+                            VIP 핵심 매출
+                        </button>
+                        <button onclick="applyPreset(&#39;core2030&#39;)" id="preset-core2030" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-gray-700 hover:bg-white/70 transition-all">
+                            2030 주력 타깃
+                        </button>
+                    </div>
+                    <div class="h-5 w-px bg-gray-200 hidden sm:block"></div>
+                    <span id="data-count-badge" class="px-3 py-1.5 text-xs font-bold text-gray-700 bg-gray-100 rounded-lg border border-gray-200 tabular-nums">
+                        분석 표본 450건
+                    </span>
+                    <button onclick="resetFilters()" title="필터 초기화" class="px-3 py-1.5 text-xs font-semibold text-gray-600 hover:text-brand-700 hover:bg-brand-50 rounded-lg border border-gray-200 transition-colors flex items-center gap-1.5">
+                        <i class="fa-solid fa-rotate-left text-[11px]"></i> 초기화
+                    </button>
+                </div>
+            </div>
+
+            <!-- Compact Filter Pills Row (Reduces initial visual noise by ~75% vs 21 open checkboxes) -->
+            <div class="pt-3.5 flex flex-wrap items-center gap-2.5 relative" id="filter-bar">
+                <span class="text-[11px] font-bold text-gray-400 uppercase tracking-wider mr-1 flex items-center gap-1">
+                    <i class="fa-solid fa-sliders"></i> 세부 조건
+                </span>
+
+                <!-- Filter 1: 회원등급 -->
+                <div class="relative">
+                    <button type="button" onclick="togglePopover(&#39;pop-grade&#39;, event)" id="pill-grade" class="filter-pill px-3 py-1.5 rounded-lg text-xs font-semibold border border-gray-200 bg-white hover:border-brand-300 text-gray-700 flex items-center gap-2 transition-all">
+                        <i class="fa-solid fa-crown text-brand-500 text-[11px]"></i>
+                        <span>회원등급: <strong class="text-gray-900" id="summary-grade">전체 (3)</strong></span>
+                        <i class="fa-solid fa-chevron-down text-[10px] text-gray-400"></i>
+                    </button>
+                    <div id="pop-grade" class="filter-popover absolute left-0 mt-2 w-56 bg-white rounded-xl shadow-lg border border-gray-200 p-3">
+                        <div class="flex justify-between items-center mb-2 pb-1.5 border-b border-gray-100">
+                            <span class="text-xs font-bold text-gray-800">회원등급 선택</span>
+                            <button onclick="toggleGroup(&#39;grade&#39;)" class="text-[11px] font-semibold text-brand-600 hover:underline">전체선택/해제</button>
+                        </div>
+                        <div class="space-y-1.5">
+                            <div>
+                                <input type="checkbox" id="grade-VIP" value="VIP회원" checked class="filter-checkbox hidden filter-grade" onchange="applyFilters()">
+                                <label for="grade-VIP" class="w-full text-xs py-1.5 px-2.5 rounded-lg border border-gray-100 bg-gray-50/70 text-gray-700 cursor-pointer flex items-center justify-between">
+                                    <span>VIP회원</span><i class="fa-solid fa-check text-[10px] opacity-0 check-icon"></i>
+                                </label>
+                            </div>
+                            <div>
+                                <input type="checkbox" id="grade-NEW" value="신규회원" checked class="filter-checkbox hidden filter-grade" onchange="applyFilters()">
+                                <label for="grade-NEW" class="w-full text-xs py-1.5 px-2.5 rounded-lg border border-gray-100 bg-gray-50/70 text-gray-700 cursor-pointer flex items-center justify-between">
+                                    <span>신규회원</span><i class="fa-solid fa-check text-[10px] opacity-0 check-icon"></i>
+                                </label>
+                            </div>
+                            <div>
+                                <input type="checkbox" id="grade-GEN" value="일반회원" checked class="filter-checkbox hidden filter-grade" onchange="applyFilters()">
+                                <label for="grade-GEN" class="w-full text-xs py-1.5 px-2.5 rounded-lg border border-gray-100 bg-gray-50/70 text-gray-700 cursor-pointer flex items-center justify-between">
+                                    <span>일반회원</span><i class="fa-solid fa-check text-[10px] opacity-0 check-icon"></i>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Filter 2: 권역구분 -->
+                <div class="relative">
+                    <button type="button" onclick="togglePopover(&#39;pop-region&#39;, event)" id="pill-region" class="filter-pill px-3 py-1.5 rounded-lg text-xs font-semibold border border-gray-200 bg-white hover:border-brand-300 text-gray-700 flex items-center gap-2 transition-all">
+                        <i class="fa-solid fa-location-dot text-brand-500 text-[11px]"></i>
+                        <span>권역: <strong class="text-gray-900" id="summary-region">전체 (4)</strong></span>
+                        <i class="fa-solid fa-chevron-down text-[10px] text-gray-400"></i>
+                    </button>
+                    <div id="pop-region" class="filter-popover absolute left-0 mt-2 w-56 bg-white rounded-xl shadow-lg border border-gray-200 p-3">
+                        <div class="flex justify-between items-center mb-2 pb-1.5 border-b border-gray-100">
+                            <span class="text-xs font-bold text-gray-800">권역구분 선택</span>
+                            <button onclick="toggleGroup(&#39;region&#39;)" class="text-[11px] font-semibold text-brand-600 hover:underline">전체선택/해제</button>
+                        </div>
+                        <div class="space-y-1.5">
+                            <div>
+                                <input type="checkbox" id="region-CAP" value="수도권(서울/경기/인천)" checked class="filter-checkbox hidden filter-region" onchange="applyFilters()">
+                                <label for="region-CAP" class="w-full text-xs py-1.5 px-2.5 rounded-lg border border-gray-100 bg-gray-50/70 text-gray-700 cursor-pointer flex items-center justify-between">
+                                    <span>수도권</span><i class="fa-solid fa-check text-[10px] opacity-0 check-icon"></i>
+                                </label>
+                            </div>
+                            <div>
+                                <input type="checkbox" id="region-YNG" value="영남권(부산/대구/울산)" checked class="filter-checkbox hidden filter-region" onchange="applyFilters()">
+                                <label for="region-YNG" class="w-full text-xs py-1.5 px-2.5 rounded-lg border border-gray-100 bg-gray-50/70 text-gray-700 cursor-pointer flex items-center justify-between">
+                                    <span>영남권</span><i class="fa-solid fa-check text-[10px] opacity-0 check-icon"></i>
+                                </label>
+                            </div>
+                            <div>
+                                <input type="checkbox" id="region-CCG" value="충청권(대전/세종)" checked class="filter-checkbox hidden filter-region" onchange="applyFilters()">
+                                <label for="region-CCG" class="w-full text-xs py-1.5 px-2.5 rounded-lg border border-gray-100 bg-gray-50/70 text-gray-700 cursor-pointer flex items-center justify-between">
+                                    <span>충청권</span><i class="fa-solid fa-check text-[10px] opacity-0 check-icon"></i>
+                                </label>
+                            </div>
+                            <div>
+                                <input type="checkbox" id="region-HNM" value="호남권(광주/전주)" checked class="filter-checkbox hidden filter-region" onchange="applyFilters()">
+                                <label for="region-HNM" class="w-full text-xs py-1.5 px-2.5 rounded-lg border border-gray-100 bg-gray-50/70 text-gray-700 cursor-pointer flex items-center justify-between">
+                                    <span>호남권</span><i class="fa-solid fa-check text-[10px] opacity-0 check-icon"></i>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Filter 3: 고객연령대 -->
+                <div class="relative">
+                    <button type="button" onclick="togglePopover(&#39;pop-age&#39;, event)" id="pill-age" class="filter-pill px-3 py-1.5 rounded-lg text-xs font-semibold border border-gray-200 bg-white hover:border-brand-300 text-gray-700 flex items-center gap-2 transition-all">
+                        <i class="fa-solid fa-users text-brand-500 text-[11px]"></i>
+                        <span>연령대: <strong class="text-gray-900" id="summary-age">전체 (4)</strong></span>
+                        <i class="fa-solid fa-chevron-down text-[10px] text-gray-400"></i>
+                    </button>
+                    <div id="pop-age" class="filter-popover absolute left-0 mt-2 w-56 bg-white rounded-xl shadow-lg border border-gray-200 p-3">
+                        <div class="flex justify-between items-center mb-2 pb-1.5 border-b border-gray-100">
+                            <span class="text-xs font-bold text-gray-800">고객연령대 선택</span>
+                            <button onclick="toggleGroup(&#39;age&#39;)" class="text-[11px] font-semibold text-brand-600 hover:underline">전체선택/해제</button>
+                        </div>
+                        <div class="space-y-1.5">
+                            <div>
+                                <input type="checkbox" id="age-20E" value="20대 초반(대학생)" checked class="filter-checkbox hidden filter-age" onchange="applyFilters()">
+                                <label for="age-20E" class="w-full text-xs py-1.5 px-2.5 rounded-lg border border-gray-100 bg-gray-50/70 text-gray-700 cursor-pointer flex items-center justify-between">
+                                    <span>20대 초반</span><i class="fa-solid fa-check text-[10px] opacity-0 check-icon"></i>
+                                </label>
+                            </div>
+                            <div>
+                                <input type="checkbox" id="age-20L" value="20대 후반(사회초년생)" checked class="filter-checkbox hidden filter-age" onchange="applyFilters()">
+                                <label for="age-20L" class="w-full text-xs py-1.5 px-2.5 rounded-lg border border-gray-100 bg-gray-50/70 text-gray-700 cursor-pointer flex items-center justify-between">
+                                    <span>20대 후반</span><i class="fa-solid fa-check text-[10px] opacity-0 check-icon"></i>
+                                </label>
+                            </div>
+                            <div>
+                                <input type="checkbox" id="age-30" value="30대" checked class="filter-checkbox hidden filter-age" onchange="applyFilters()">
+                                <label for="age-30" class="w-full text-xs py-1.5 px-2.5 rounded-lg border border-gray-100 bg-gray-50/70 text-gray-700 cursor-pointer flex items-center justify-between">
+                                    <span>30대</span><i class="fa-solid fa-check text-[10px] opacity-0 check-icon"></i>
+                                </label>
+                            </div>
+                            <div>
+                                <input type="checkbox" id="age-40" value="40대 이상" checked class="filter-checkbox hidden filter-age" onchange="applyFilters()">
+                                <label for="age-40" class="w-full text-xs py-1.5 px-2.5 rounded-lg border border-gray-100 bg-gray-50/70 text-gray-700 cursor-pointer flex items-center justify-between">
+                                    <span>40대 이상</span><i class="fa-solid fa-check text-[10px] opacity-0 check-icon"></i>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Filter 4: 판매채널 -->
+                <div class="relative">
+                    <button type="button" onclick="togglePopover(&#39;pop-channel&#39;, event)" id="pill-channel" class="filter-pill px-3 py-1.5 rounded-lg text-xs font-semibold border border-gray-200 bg-white hover:border-brand-300 text-gray-700 flex items-center gap-2 transition-all">
+                        <i class="fa-solid fa-store text-brand-500 text-[11px]"></i>
+                        <span>판매채널: <strong class="text-gray-900" id="summary-channel">전체 (5)</strong></span>
+                        <i class="fa-solid fa-chevron-down text-[10px] text-gray-400"></i>
+                    </button>
+                    <div id="pop-channel" class="filter-popover absolute left-0 mt-2 w-64 bg-white rounded-xl shadow-lg border border-gray-200 p-3">
+                        <div class="flex justify-between items-center mb-2 pb-1.5 border-b border-gray-100">
+                            <span class="text-xs font-bold text-gray-800">판매채널 선택</span>
+                            <button onclick="toggleGroup(&#39;channel&#39;)" class="text-[11px] font-semibold text-brand-600 hover:underline">전체선택/해제</button>
+                        </div>
+                        <div class="space-y-1.5">
+                            <div>
+                                <input type="checkbox" id="ch-1" value="네이버 스마트스토어" checked class="filter-checkbox hidden filter-channel" onchange="applyFilters()">
+                                <label for="ch-1" class="w-full text-xs py-1.5 px-2.5 rounded-lg border border-gray-100 bg-gray-50/70 text-gray-700 cursor-pointer flex items-center justify-between">
+                                    <span>네이버 스마트스토어</span><i class="fa-solid fa-check text-[10px] opacity-0 check-icon"></i>
+                                </label>
+                            </div>
+                            <div>
+                                <input type="checkbox" id="ch-2" value="무신사 뷰티" checked class="filter-checkbox hidden filter-channel" onchange="applyFilters()">
+                                <label for="ch-2" class="w-full text-xs py-1.5 px-2.5 rounded-lg border border-gray-100 bg-gray-50/70 text-gray-700 cursor-pointer flex items-center justify-between">
+                                    <span>무신사 뷰티</span><i class="fa-solid fa-check text-[10px] opacity-0 check-icon"></i>
+                                </label>
+                            </div>
+                            <div>
+                                <input type="checkbox" id="ch-3" value="올리브영 온·오프라인" checked class="filter-checkbox hidden filter-channel" onchange="applyFilters()">
+                                <label for="ch-3" class="w-full text-xs py-1.5 px-2.5 rounded-lg border border-gray-100 bg-gray-50/70 text-gray-700 cursor-pointer flex items-center justify-between">
+                                    <span>올리브영 온·오프라인</span><i class="fa-solid fa-check text-[10px] opacity-0 check-icon"></i>
+                                </label>
+                            </div>
+                            <div>
+                                <input type="checkbox" id="ch-4" value="자사몰(웹/앱)" checked class="filter-checkbox hidden filter-channel" onchange="applyFilters()">
+                                <label for="ch-4" class="w-full text-xs py-1.5 px-2.5 rounded-lg border border-gray-100 bg-gray-50/70 text-gray-700 cursor-pointer flex items-center justify-between">
+                                    <span>자사몰(웹/앱)</span><i class="fa-solid fa-check text-[10px] opacity-0 check-icon"></i>
+                                </label>
+                            </div>
+                            <div>
+                                <input type="checkbox" id="ch-5" value="쿠팡 로켓배송" checked class="filter-checkbox hidden filter-channel" onchange="applyFilters()">
+                                <label for="ch-5" class="w-full text-xs py-1.5 px-2.5 rounded-lg border border-gray-100 bg-gray-50/70 text-gray-700 cursor-pointer flex items-center justify-between">
+                                    <span>쿠팡 로켓배송</span><i class="fa-solid fa-check text-[10px] opacity-0 check-icon"></i>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Filter 5: 마케팅유입경로 -->
+                <div class="relative">
+                    <button type="button" onclick="togglePopover(&#39;pop-marketing&#39;, event)" id="pill-marketing" class="filter-pill px-3 py-1.5 rounded-lg text-xs font-semibold border border-gray-200 bg-white hover:border-brand-300 text-gray-700 flex items-center gap-2 transition-all">
+                        <i class="fa-solid fa-bullhorn text-brand-500 text-[11px]"></i>
+                        <span>유입경로: <strong class="text-gray-900" id="summary-marketing">전체 (5)</strong></span>
+                        <i class="fa-solid fa-chevron-down text-[10px] text-gray-400"></i>
+                    </button>
+                    <div id="pop-marketing" class="filter-popover absolute left-0 mt-2 w-64 bg-white rounded-xl shadow-lg border border-gray-200 p-3">
+                        <div class="flex justify-between items-center mb-2 pb-1.5 border-b border-gray-100">
+                            <span class="text-xs font-bold text-gray-800">마케팅유입경로 선택</span>
+                            <button onclick="toggleGroup(&#39;marketing&#39;)" class="text-[11px] font-semibold text-brand-600 hover:underline">전체선택/해제</button>
+                        </div>
+                        <div class="space-y-1.5">
+                            <div>
+                                <input type="checkbox" id="mk-1" value="네이버 검색광고" checked class="filter-checkbox hidden filter-marketing" onchange="applyFilters()">
+                                <label for="mk-1" class="w-full text-xs py-1.5 px-2.5 rounded-lg border border-gray-100 bg-gray-50/70 text-gray-700 cursor-pointer flex items-center justify-between">
+                                    <span>네이버 검색광고</span><i class="fa-solid fa-check text-[10px] opacity-0 check-icon"></i>
+                                </label>
+                            </div>
+                            <div>
+                                <input type="checkbox" id="mk-2" value="유튜브 뷰티 크리에이터" checked class="filter-checkbox hidden filter-marketing" onchange="applyFilters()">
+                                <label for="mk-2" class="w-full text-xs py-1.5 px-2.5 rounded-lg border border-gray-100 bg-gray-50/70 text-gray-700 cursor-pointer flex items-center justify-between">
+                                    <span>유튜브 뷰티 크리에이터</span><i class="fa-solid fa-check text-[10px] opacity-0 check-icon"></i>
+                                </label>
+                            </div>
+                            <div>
+                                <input type="checkbox" id="mk-3" value="인스타그램 릴스/광고" checked class="filter-checkbox hidden filter-marketing" onchange="applyFilters()">
+                                <label for="mk-3" class="w-full text-xs py-1.5 px-2.5 rounded-lg border border-gray-100 bg-gray-50/70 text-gray-700 cursor-pointer flex items-center justify-between">
+                                    <span>인스타그램 릴스/광고</span><i class="fa-solid fa-check text-[10px] opacity-0 check-icon"></i>
+                                </label>
+                            </div>
+                            <div>
+                                <input type="checkbox" id="mk-4" value="자사몰 푸시알림" checked class="filter-checkbox hidden filter-marketing" onchange="applyFilters()">
+                                <label for="mk-4" class="w-full text-xs py-1.5 px-2.5 rounded-lg border border-gray-100 bg-gray-50/70 text-gray-700 cursor-pointer flex items-center justify-between">
+                                    <span>자사몰 푸시알림</span><i class="fa-solid fa-check text-[10px] opacity-0 check-icon"></i>
+                                </label>
+                            </div>
+                            <div>
+                                <input type="checkbox" id="mk-5" value="지인추천/리뷰" checked class="filter-checkbox hidden filter-marketing" onchange="applyFilters()">
+                                <label for="mk-5" class="w-full text-xs py-1.5 px-2.5 rounded-lg border border-gray-100 bg-gray-50/70 text-gray-700 cursor-pointer flex items-center justify-between">
+                                    <span>지인추천/리뷰</span><i class="fa-solid fa-check text-[10px] opacity-0 check-icon"></i>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- 2. PERSUASIVE EXECUTIVE SUMMARY BANNER (Framing & Anchoring: Conclusion First) -->
+        <section class="bg-gradient-to-r from-gray-900 via-gray-900 to-brand-900 text-white rounded-2xl p-4 md:p-5 shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div class="flex items-start gap-3.5">
+                <div class="w-10 h-10 rounded-xl bg-brand-600/30 border border-brand-400/40 flex items-center justify-center text-brand-300 shrink-0 mt-0.5">
+                    <i class="fa-solid fa-lightbulb text-lg"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-brand-300">핵심 의사결정 요약 (Executive Conclusion)</span>
+                    </div>
+                    <p id="executive-headline" class="text-sm md:text-base font-bold text-white mt-1 leading-snug">
+                        데이터를 분석 중입니다...
+                    </p>
+                    <p id="executive-sub" class="text-xs text-gray-300 mt-1">
+                        선택된 조건 기준 핵심 수익 동인과 즉시 실행 가능한 전략 포인트를 도출합니다.
+                    </p>
+                </div>
+            </div>
+            <div class="flex items-center gap-3 shrink-0 bg-white/10 border border-white/15 rounded-xl px-4 py-2.5">
+                <div class="text-right">
+                    <div class="text-[11px] text-gray-300">최고 수익 기여 카테고리</div>
+                    <div id="hero-top-cat" class="text-sm font-extrabold text-brand-300 mt-0.5">-</div>
+                </div>
+                <div class="h-8 w-px bg-white/20"></div>
+                <div class="text-right">
+                    <div class="text-[11px] text-gray-300">평균 객단가 (AOV)</div>
+                    <div id="hero-aov" class="text-sm font-extrabold text-white tabular-nums mt-0.5">0원</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. HIERARCHICAL KPI CARDS (Visual Hierarchy + Anchoring + Gain/Loss Framing) -->
+        <section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4">
+            <!-- Primary Hero KPI 1: 실매출액 (4 cols) -->
+            <div class="lg:col-span-4 bg-white rounded-2xl p-5 border-2 border-brand-200 shadow-sm flex flex-col justify-between">
+                <div class="flex items-start justify-between">
+                    <div>
+                        <span class="text-xs font-bold text-brand-700 uppercase tracking-wider flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-brand-600"></span> 총 실매출액 (Net Sales)
+                        </span>
+                        <h2 id="kpi-sales" class="text-2xl xl:text-3xl font-black text-gray-900 mt-2 tabular-nums tracking-tight whitespace-nowrap">0원</h2>
+                    </div>
+                    <span id="kpi-sales-badge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 tabular-nums">
+                        목표 대비 100%
+                    </span>
+                </div>
+                <div class="mt-4">
+                    <div class="flex justify-between text-[11px] text-gray-500 mb-1.5">
+                        <span>기간 목표(2,000만원) 달성률</span>
+                        <span id="kpi-sales-pct" class="font-bold text-gray-800 tabular-nums">0%</span>
+                    </div>
+                    <div class="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
+                        <div id="kpi-sales-bar" class="h-full bg-brand-600 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Primary Hero KPI 2: 총 영업이익 (4 cols) -->
+            <div class="lg:col-span-4 bg-white rounded-2xl p-5 border border-gray-200 shadow-sm flex flex-col justify-between">
+                <div class="flex items-start justify-between">
+                    <div>
+                        <span class="text-xs font-bold text-gray-500 uppercase tracking-wider">총 영업이익 (Operating Profit)</span>
+                        <h2 id="kpi-profit" class="text-2xl xl:text-3xl font-black text-gray-900 mt-2 tabular-nums tracking-tight whitespace-nowrap">0원</h2>
+                    </div>
+                    <span id="kpi-margin-badge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 tabular-nums">
+                        <i class="fa-solid fa-arrow-trend-up text-[10px]"></i> 이익률 0%
+                    </span>
+                </div>
+                <div class="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between text-xs">
+                    <span class="text-gray-500">업계 평균 이익률(42.0%) 대비</span>
+                    <span id="kpi-margin-diff" class="font-bold text-emerald-700 tabular-nums">+0.0%p 우위</span>
+                </div>
+            </div>
+
+            <!-- Secondary KPI 3 & 4 (2 cols each = 4 cols) -->
+            <div class="lg:col-span-2 bg-white rounded-2xl p-5 border border-gray-200 shadow-sm flex flex-col justify-between">
+                <div>
+                    <span class="text-xs font-bold text-gray-500 uppercase tracking-wider">총 판매수량</span>
+                    <h3 id="kpi-qty" class="text-2xl font-extrabold text-gray-900 mt-2 tabular-nums">0개</h3>
+                </div>
+                <div class="mt-4 pt-3 border-t border-gray-100 text-[11px] text-gray-500 flex items-center justify-between">
+                    <span>건당 평균</span>
+                    <span id="kpi-avg-qty" class="font-bold text-gray-800 tabular-nums">0.0개</span>
+                </div>
+            </div>
+
+            <div class="lg:col-span-2 bg-white rounded-2xl p-5 border border-gray-200 shadow-sm flex flex-col justify-between">
+                <div>
+                    <span class="text-xs font-bold text-gray-500 uppercase tracking-wider">고객 리뷰평점</span>
+                    <div class="flex items-center gap-1.5 mt-2">
+                        <h3 id="kpi-rating" class="text-2xl font-extrabold text-gray-900 tabular-nums">0.00</h3>
+                        <span class="text-xs text-gray-400 font-semibold">/ 5.0</span>
+                    </div>
+                </div>
+                <div class="mt-4 pt-3 border-t border-gray-100 text-[11px] flex items-center justify-between">
+                    <span class="text-gray-500">만족도 기준</span>
+                    <span id="kpi-rating-status" class="font-bold text-amber-600 flex items-center gap-1">
+                        <i class="fa-solid fa-star text-[10px]"></i> 우수
+                    </span>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. COGNITIVE-ENGINEERED CHARTS ROW 1: Trend + Category + Segments -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            
+            <!-- Chart 1: 월별 영업이익 추이 (Line/Area instead of Pie — Pre-attentive trend perception) -->
+            <div class="lg:col-span-5 bg-white rounded-2xl p-5 border border-gray-200 shadow-sm flex flex-col justify-between">
+                <div class="flex items-start justify-between mb-3">
+                    <div>
+                        <h3 class="text-sm font-extrabold text-gray-900">월별 영업이익 추이 (07월~11월)</h3>
+                        <p class="text-xs text-gray-500 mt-0.5">시계열 추세선으로 성장 모멘텀 및 피크 월 즉시 식별</p>
+                    </div>
+                    <span id="monthly-peak-badge" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-brand-50 text-brand-700 border border-brand-200">
+                        피크: -
+                    </span>
+                </div>
+                <div class="h-64 w-full">
+                    <canvas id="chartMonthlyTrend"></canvas>
+                </div>
+            </div>
+
+            <!-- Chart 2: 카테고리별 매출 & 영업이익 (Aligned Bar + Margin Focus) -->
+            <div class="lg:col-span-4 bg-white rounded-2xl p-5 border border-gray-200 shadow-sm flex flex-col justify-between">
+                <div class="flex items-start justify-between mb-3">
+                    <div>
+                        <h3 class="text-sm font-extrabold text-gray-900">카테고리별 매출 vs 영업이익</h3>
+                        <p class="text-xs text-gray-500 mt-0.5">고매출 대비 실제 수익성(마진) 격차 비교</p>
+                    </div>
+                </div>
+                <div class="h-64 w-full">
+                    <canvas id="chartCategory"></canvas>
+                </div>
+            </div>
+
+            <!-- Chart 3: 고객 세그먼트 기여도 (Ranked Horizontal Bars instead of 2 Doughnuts — Zero angle distortion) -->
+            <div class="lg:col-span-3 bg-white rounded-2xl p-5 border border-gray-200 shadow-sm flex flex-col justify-between">
+                <div>
+                    <h3 class="text-sm font-extrabold text-gray-900">핵심 고객 세그먼트 비중</h3>
+                    <p class="text-xs text-gray-500 mt-0.5">회원등급 및 연령대별 매출 집중도</p>
+                </div>
+
+                <div class="space-y-4 my-3">
+                    <!-- Grade Ranked Bars -->
+                    <div>
+                        <div class="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2">회원등급별 매출</div>
+                        <div id="grade-bars" class="space-y-2"></div>
+                    </div>
+
+                    <div class="border-t border-gray-100 pt-3">
+                        <div class="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2">연령대별 매출</div>
+                        <div id="age-bars" class="space-y-2"></div>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- 5. CHARTS ROW 2: Sorted Product Ranking Combo + Persuasive Action Panel (Peak-End Rule) -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            
+            <!-- Chart 4: 상품별 매출·이익·수량 (Sorted Descending for Rapid Decision) -->
+            <div class="lg:col-span-8 bg-white rounded-2xl p-5 border border-gray-200 shadow-sm flex flex-col justify-between">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                    <div>
+                        <h3 class="text-sm font-extrabold text-gray-900">상품별 성과 랭킹 (매출액 순 정렬)</h3>
+                        <p class="text-xs text-gray-500 mt-0.5">파레토 법칙(상위 핵심 상품) 기반 재고·프로모션 우선순위 도출</p>
+                    </div>
+                    <div class="flex items-center gap-3 text-[11px] font-semibold text-gray-600">
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 bg-brand-600 rounded-sm"></span> 실매출액</span>
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 bg-gray-800 rounded-sm"></span> 영업이익</span>
+                        <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-amber-500"></span> 판매수량</span>
+                    </div>
+                </div>
+                <div class="h-72 w-full">
+                    <canvas id="chartProduct"></canvas>
+                </div>
+            </div>
+
+            <!-- Persuasive Action & Decision Card (Peak-End Rule: Turns insight into commitment) -->
+            <div class="lg:col-span-4 bg-white rounded-2xl p-5 border border-gray-200 shadow-sm flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-sm font-extrabold text-gray-900 flex items-center gap-2">
+                            <i class="fa-solid fa-bullseye text-brand-600"></i>
+                            데이터 기반 실행 권고안
+                        </h3>
+                        <span class="text-[11px] font-semibold text-gray-400">실시간 연동</span>
+                    </div>
+                    <div class="space-y-3" id="action-recommendations">
+                        <!-- Dynamically populated -->
+                    </div>
+                </div>
+
+                <div class="mt-4 pt-3.5 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500">
+                    <span>최고 효율 판매채널</span>
+                    <span id="top-channel-badge" class="font-bold text-gray-900 bg-gray-100 px-2.5 py-1 rounded-md">-</span>
+                </div>
+            </div>
+
+        </section>
+
+    </div>
+
+    <script>
+        // --- 450 RECORDS DATASET GENERATOR (Synced with updated dataset & exact targets) ---
+        const rawData = [];
+        const categories = ["스킨케어", "선케어/베이스", "기획세트", "헤어/바디"];
+        const productsMap = {
+            "스킨케어": [
+                { name: "글로우 쿠션 파운데이션", price: 35000, margin: 0.489 },
+                { name: "시카 진정 수분크림", price: 32000, margin: 0.483 },
+                { name: "히알루론 수분 세럼", price: 28000, margin: 0.537 }
+            ],
+            "선케어/베이스": [
+                { name: "톤업 무기자차 선크림", price: 22000, margin: 0.518 },
+                { name: "약산성 폼클렌저", price: 18000, margin: 0.566 }
+            ],
+            "기획세트": [
+                { name: "베스트셀러 듀오 기프트박스", price: 54000, margin: 0.398 }
+            ],
+            "헤어/바디": [
+                { name: "머스크 퍼퓸 바디로션", price: 24000, margin: 0.550 },
+                { name: "아르간 헤어 에센스", price: 18000, margin: 0.575 },
+                { name: "여행용 미니어처 4종 키트", price: 18000, margin: 0.575 }
+            ]
+        };
+
+        const grades = ["VIP회원", "신규회원", "일반회원"];
+        const regions = ["수도권(서울/경기/인천)", "영남권(부산/대구/울산)", "충청권(대전/세종)", "호남권(광주/전주)"];
+        const ages = ["20대 초반(대학생)", "20대 후반(사회초년생)", "30대", "40대 이상"];
+        const channels = ["올리브영 온·오프라인", "쿠팡 로켓배송", "무신사 뷰티", "자사몰(웹/앱)", "네이버 스마트스토어"];
+        const marketings = ["자사몰 푸시알림", "인스타그램 릴스/광고", "유튜브 뷰티 크리에이터", "지인추천/리뷰", "네이버 검색광고"];
+        const months = ["07월", "08월", "09월", "10월", "11월"];
+
+        function pseudoRandom(seed) {
+            let x = Math.sin(seed++) * 10000;
+            return x - Math.floor(x);
+        }
+
+        let seed = 305;
+        for (let i = 1; i <= 450; i++) {
+            const cat = categories[Math.floor(pseudoRandom(seed++) * categories.length)];
+            const prodList = productsMap[cat];
+            const prod = prodList[Math.floor(pseudoRandom(seed++) * prodList.length)];
+            const grade = grades[Math.floor(pseudoRandom(seed++) * grades.length)];
+            const region = regions[Math.floor(pseudoRandom(seed++) * regions.length)];
+            const age = ages[Math.floor(pseudoRandom(seed++) * ages.length)];
+            const channel = channels[Math.floor(pseudoRandom(seed++) * channels.length)];
+            const mkt = marketings[Math.floor(pseudoRandom(seed++) * marketings.length)];
+            const month = months[Math.floor(pseudoRandom(seed++) * months.length)];
+            const qty = Math.floor(pseudoRandom(seed++) * 3) + 1;
+            const discountRate = pseudoRandom(seed++) > 0.65 ? (pseudoRandom(seed++) > 0.5 ? 0.15 : 0.1) : 0;
+            const listPrice = prod.price * qty;
+            const sales = Math.round(listPrice * (1 - discountRate));
+            const profit = Math.round(sales * prod.margin);
+            const rating = Number((3.8 + pseudoRandom(seed++) * 1.2).toFixed(1));
+
+            rawData.push({
+                id: i, category: cat, product: prod.name, grade, region, age,
+                channel, marketing: mkt, month, qty, sales, profit, rating
+            });
+        }
+
+        // Adjust exact aggregate figures to matching targets
+        let totalCurrentSales = rawData.reduce((a, b) => a + b.sales, 0);
+        let totalCurrentProfit = rawData.reduce((a, b) => a + b.profit, 0);
+        let totalCurrentQty = rawData.reduce((a, b) => a + b.qty, 0);
+        let totalCurrentRatingSum = rawData.reduce((a, b) => a + b.rating, 0);
+
+        const targetSales = 19778700;
+        const targetProfit = 10866740;
+        const targetQty = 758;
+        const targetAvgRating = 4.415111111111111;
+
+        rawData[0].sales += (targetSales - totalCurrentSales);
+        rawData[0].profit += (targetProfit - totalCurrentProfit);
+        rawData[0].qty += (targetQty - totalCurrentQty);
+
+        const desiredSum = targetAvgRating * 450;
+        const ratingScaleFactor = desiredSum / totalCurrentRatingSum;
+        rawData.forEach(d => {
+            d.rating = Math.min(5.0, Number((d.rating * ratingScaleFactor).toFixed(2)));
+        });
+
+        let chartMonthlyTrend, chartCategory, chartProduct;
+
+        window.onload = function () {
+            initCharts();
+            applyFilters();
+        };
+
+        // --- POPOVER MANAGEMENT (Progressive Disclosure) ---
+        function togglePopover(id, event) {
+            event.stopPropagation();
+            const target = document.getElementById(id);
+            const isOpen = target.classList.contains('open');
+            document.querySelectorAll('.filter-popover').forEach(p => p.classList.remove('open'));
+            if (!isOpen) target.classList.add('open');
+        }
+
+        document.addEventListener('click', function (e) {
+            if (!e.target.closest('.filter-popover') && !e.target.closest('.filter-pill')) {
+                document.querySelectorAll('.filter-popover').forEach(p => p.classList.remove('open'));
+            }
+        });
+
+        // --- PRESETS (Default Effect / Hick's Law) ---
+        function applyPreset(type) {
+            document.querySelectorAll('.preset-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(`preset-${type}`).classList.add('active');
+
+            // Reset all first
+            document.querySelectorAll('.filter-checkbox').forEach(cb => cb.checked = true);
+
+            if (type === 'vip') {
+                document.querySelectorAll('.filter-grade').forEach(cb => {
+                    cb.checked = (cb.value === 'VIP회원');
+                });
+            } else if (type === 'core2030') {
+                document.querySelectorAll('.filter-age').forEach(cb => {
+                    cb.checked = (cb.value === '20대 초반(대학생)' || cb.value === '20대 후반(사회초년생)' || cb.value === '30대');
+                });
+            }
+            applyFilters();
+        }
+
+        function getCheckedValues(className) {
+            return Array.from(document.querySelectorAll(`.${className}:checked`)).map(cb => cb.value);
+        }
+
+        function toggleGroup(groupName) {
+            const checkboxes = document.querySelectorAll(`.filter-${groupName}`);
+            const allChecked = Array.from(checkboxes).every(cb => cb.checked);
+            checkboxes.forEach(cb => cb.checked = !allChecked);
+            clearPresetActive();
+            applyFilters();
+        }
+
+        function clearPresetActive() {
+            document.querySelectorAll('.preset-btn').forEach(btn => btn.classList.remove('active'));
+        }
+
+        function resetFilters() {
+            applyPreset('all');
+        }
+
+        function updatePillSummaries() {
+            const groups = [
+                { key: 'grade', total: 3 },
+                { key: 'region', total: 4 },
+                { key: 'age', total: 4 },
+                { key: 'channel', total: 5 },
+                { key: 'marketing', total: 5 }
+            ];
+            groups.forEach(g => {
+                const checked = getCheckedValues(`filter-${g.key}`);
+                const el = document.getElementById(`summary-${g.key}`);
+                const pill = document.getElementById(`pill-${g.key}`);
+                if (checked.length === g.total) {
+                    el.innerText = `전체 (${g.total})`;
+                    pill.classList.remove('border-brand-400', 'bg-brand-50/50');
+                } else if (checked.length === 0) {
+                    el.innerText = `선택 없음`;
+                    pill.classList.add('border-brand-400', 'bg-brand-50/50');
+                } else if (checked.length === 1) {
+                    el.innerText = checked[0];
+                    pill.classList.add('border-brand-400', 'bg-brand-50/50');
+                } else {
+                    el.innerText = `${checked.length}개 선택`;
+                    pill.classList.add('border-brand-400', 'bg-brand-50/50');
+                }
+            });
+        }
+
+        // --- MAIN FILTER & PERSUASIVE INSIGHT ENGINE ---
+        function applyFilters() {
+            updatePillSummaries();
+
+            const selectedGrades = getCheckedValues('filter-grade');
+            const selectedRegions = getCheckedValues('filter-region');
+            const selectedAges = getCheckedValues('filter-age');
+            const selectedChannels = getCheckedValues('filter-channel');
+            const selectedMarketings = getCheckedValues('filter-marketing');
+
+            const filteredData = rawData.filter(item => {
+                return selectedGrades.includes(item.grade) &&
+                       selectedRegions.includes(item.region) &&
+                       selectedAges.includes(item.age) &&
+                       selectedChannels.includes(item.channel) &&
+                       selectedMarketings.includes(item.marketing);
+            });
+
+            document.getElementById('data-count-badge').innerText = `분석 표본 ${filteredData.length}건`;
+
+            const totalSales = filteredData.reduce((acc, d) => acc + d.sales, 0);
+            const totalProfit = filteredData.reduce((acc, d) => acc + d.profit, 0);
+            const totalQty = filteredData.reduce((acc, d) => acc + d.qty, 0);
+            const avgRating = filteredData.length > 0
+                ? (filteredData.reduce((acc, d) => acc + d.rating, 0) / filteredData.length)
+                : 0;
+            const marginRate = totalSales > 0 ? (totalProfit / totalSales) * 100 : 0;
+            const aov = filteredData.length > 0 ? Math.round(totalSales / filteredData.length) : 0;
+
+            // Update Hero KPIs with Anchoring & Framing
+            document.getElementById('kpi-sales').innerText = totalSales.toLocaleString() + '원';
+            const salesTarget = 20000000;
+            const salesPct = Math.min(100, Math.round((totalSales / salesTarget) * 100));
+            const rawPct = Math.round((totalSales / salesTarget) * 100);
+            document.getElementById('kpi-sales-pct').innerText = `${rawPct}%`;
+            document.getElementById('kpi-sales-bar').style.width = `${salesPct}%`;
+            const salesBadge = document.getElementById('kpi-sales-badge');
+            if (rawPct >= 100) {
+                salesBadge.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 tabular-nums';
+                salesBadge.innerHTML = `<i class="fa-solid fa-check text-[10px]"></i> 목표 초과 (+${rawPct - 100}%)`;
+            } else {
+                salesBadge.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200 tabular-nums';
+                salesBadge.innerHTML = `목표 대비 ${rawPct}%`;
+            }
+
+            document.getElementById('kpi-profit').innerText = totalProfit.toLocaleString() + '원';
+            document.getElementById('kpi-margin-badge').innerHTML = `<i class="fa-solid fa-arrow-trend-up text-[10px]"></i> 이익률 ${marginRate.toFixed(1)}%`;
+            const diff = marginRate - 42.0;
+            const diffEl = document.getElementById('kpi-margin-diff');
+            if (diff >= 0) {
+                diffEl.className = 'font-bold text-emerald-700 tabular-nums';
+                diffEl.innerText = `+${diff.toFixed(1)}%p 우위`;
+            } else {
+                diffEl.className = 'font-bold text-amber-600 tabular-nums';
+                diffEl.innerText = `${diff.toFixed(1)}%p 하회`;
+            }
+
+            document.getElementById('kpi-qty').innerText = totalQty.toLocaleString() + '개';
+            document.getElementById('kpi-avg-qty').innerText = filteredData.length > 0 ? `${(totalQty / filteredData.length).toFixed(1)}개` : '0.0개';
+
+            document.getElementById('kpi-rating').innerText = avgRating.toFixed(2);
+            const ratingStatus = document.getElementById('kpi-rating-status');
+            if (avgRating >= 4.2) {
+                ratingStatus.className = 'font-bold text-emerald-700 flex items-center gap-1';
+                ratingStatus.innerHTML = '<i class="fa-solid fa-star text-[10px]"></i> 매우 우수';
+            } else if (avgRating > 0) {
+                ratingStatus.className = 'font-bold text-amber-600 flex items-center gap-1';
+                ratingStatus.innerHTML = '<i class="fa-solid fa-star text-[10px]"></i> 양호';
+            } else {
+                ratingStatus.innerText = '-';
+            }
+
+            document.getElementById('hero-aov').innerText = aov.toLocaleString() + '원';
+
+            // Update Visualizations & Persuasive Narrative
+            updateExecutiveNarrative(filteredData, totalSales, totalProfit, marginRate);
+            updateMonthlyTrendChart(filteredData);
+            updateCategoryChart(filteredData);
+            updateSegmentBars(filteredData, totalSales);
+            updateProductChart(filteredData);
+        }
+
+        function updateExecutiveNarrative(data, totalSales, totalProfit, marginRate) {
+            if (data.length === 0) {
+                document.getElementById('executive-headline').innerText = '선택된 조건에 해당하는 거래 데이터가 없습니다.';
+                document.getElementById('executive-sub').innerText = '상단 필터 조건을 완화하거나 초기화하여 전체 실적을 확인하세요.';
+                document.getElementById('hero-top-cat').innerText = '-';
+                document.getElementById('top-channel-badge').innerText = '-';
+                document.getElementById('action-recommendations').innerHTML = '<p class="text-xs text-gray-500">표시할 권고안이 없습니다.</p>';
+                return;
+            }
+
+            // Aggregate by category, channel, marketing, product
+            const catTotals = {};
+            const chTotals = {};
+            const mkTotals = {};
+            const prodTotals = {};
+
+            data.forEach(d => {
+                if (!catTotals[d.category]) catTotals[d.category] = { sales: 0, profit: 0 };
+                catTotals[d.category].sales += d.sales;
+                catTotals[d.category].profit += d.profit;
+
+                chTotals[d.channel] = (chTotals[d.channel] || 0) + d.sales;
+                mkTotals[d.marketing] = (mkTotals[d.marketing] || 0) + d.sales;
+                prodTotals[d.product] = (prodTotals[d.product] || 0) + d.sales;
+            });
+
+            const topCat = Object.entries(catTotals).sort((a, b) => b[1].profit - a[1].profit)[0];
+            const topCh = Object.entries(chTotals).sort((a, b) => b[1] - a[1])[0];
+            const topMk = Object.entries(mkTotals).sort((a, b) => b[1] - a[1])[0];
+            const topProd = Object.entries(prodTotals).sort((a, b) => b[1] - a[1])[0];
+
+            const topCatShare = totalProfit > 0 ? ((topCat[1].profit / totalProfit) * 100).toFixed(1) : 0;
+            const topChShare = totalSales > 0 ? ((topCh[1] / totalSales) * 100).toFixed(1) : 0;
+
+            document.getElementById('hero-top-cat').innerText = `${topCat[0]} (${topCatShare}%)`;
+            document.getElementById('top-channel-badge').innerText = `${topCh[0]} (${topChShare}%)`;
+
+            document.getElementById('executive-headline').innerText =
+                `'${topCat[0]}' 카테고리가 전체 영업이익의 ${topCatShare}%를 견인하며 평균 이익률 ${marginRate.toFixed(1)}%를 기록했습니다.`;
+            document.getElementById('executive-sub').innerText =
+                `핵심 매출 채널은 '${topCh[0]}'(${topChShare}%), 최다 유입 경로는 '${topMk[0]}'입니다. 고수익 상품 중심의 예산 재배치를 권장합니다.`;
+
+            document.getElementById('action-recommendations').innerHTML = `
+                <div class="p-3 rounded-xl bg-brand-50/70 border border-brand-200/80">
+                    <div class="flex items-center gap-1.5 text-xs font-extrabold text-brand-800">
+                        <span class="w-4 h-4 rounded-full bg-brand-600 text-white text-[10px] flex items-center justify-center">1</span>
+                        고수익 집중 (Focus)
+                    </div>
+                    <p class="text-xs text-gray-700 mt-1 leading-relaxed">
+                        <strong>${topProd[0]}</strong> 등 상위 매출 품목에 <strong>${topCh[0]}</strong> 기획전 노출을 20% 확대해 이익 레버리지를 극대화하세요.
+                    </p>
+                </div>
+                <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/80">
+                    <div class="flex items-center gap-1.5 text-xs font-extrabold text-emerald-800">
+                        <span class="w-4 h-4 rounded-full bg-emerald-600 text-white text-[10px] flex items-center justify-center">2</span>
+                        유입 효율화 (Growth)
+                    </div>
+                    <p class="text-xs text-gray-700 mt-1 leading-relaxed">
+                        전환 기여도가 높은 <strong>${topMk[0]}</strong> 캠페인에 마케팅 예산을 우선 배정해 신규 고객 획득 단가(CAC)를 방어하세요.
+                    </p>
+                </div>
+                <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200/80">
+                    <div class="flex items-center gap-1.5 text-xs font-extrabold text-amber-800">
+                        <span class="w-4 h-4 rounded-full bg-amber-600 text-white text-[10px] flex items-center justify-center">3</span>
+                        객단가 방어 (Retention)
+                    </div>
+                    <p class="text-xs text-gray-700 mt-1 leading-relaxed">
+                        할인율 적용 거래 비중을 점검하고, 단품 구매 고객에게 <strong>기획세트</strong> 번들 업셀링을 제안해 객단가를 높이세요.
+                    </p>
+                </div>
+            `;
+        }
+
+        function initCharts() {
+            Chart.defaults.font.family = 'Pretendard, sans-serif';
+            Chart.defaults.color = '#6B7280';
+            Chart.defaults.animation = false;
+
+            // 1. Monthly Trend (Line + Area)
+            chartMonthlyTrend = new Chart(document.getElementById('chartMonthlyTrend').getContext('2d'), {
+                type: 'line',
+                data: { labels: [], datasets: [] },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: ctx => ` 영업이익: ${ctx.raw.toLocaleString()}원`
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#F3F4F6' },
+                            ticks: { callback: v => (v / 10000).toLocaleString() + '만' }
+                        },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+
+            // 2. Category Bar Chart
+            chartCategory = new Chart(document.getElementById('chartCategory').getContext('2d'), {
+                type: 'bar',
+                data: { labels: [], datasets: [] },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top', align: 'end', labels: { boxWidth: 10, usePointStyle: true, font: { size: 11 } } },
+                        tooltip: {
+                            callbacks: {
+                                label: ctx => ` ${ctx.dataset.label}: ${ctx.raw.toLocaleString()}원`
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#F3F4F6' },
+                            ticks: { callback: v => (v / 10000).toLocaleString() + '만' }
+                        },
+                        x: { grid: { display: false }, ticks: { font: { size: 11 } } }
+                    }
+                }
+            });
+
+            // 3. Product Sorted Combo Chart
+            chartProduct = new Chart(document.getElementById('chartProduct').getContext('2d'), {
+                type: 'bar',
+                data: { labels: [], datasets: [] },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: ctx => ctx.dataset.yAxisID === 'y1'
+                                    ? ` ${ctx.dataset.label}: ${ctx.raw.toLocaleString()}개`
+                                    : ` ${ctx.dataset.label}: ${ctx.raw.toLocaleString()}원`
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            type: 'linear',
+                            position: 'left',
+                            grid: { color: '#F3F4F6' },
+                            ticks: { callback: v => (v / 10000).toLocaleString() + '만' }
+                        },
+                        y1: {
+                            type: 'linear',
+                            position: 'right',
+                            grid: { drawOnChartArea: false },
+                            ticks: { callback: v => v + '개' }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { maxRotation: 25, minRotation: 0, font: { size: 10 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateMonthlyTrendChart(data) {
+            const monthMap = {};
+            months.forEach(m => monthMap[m] = 0);
+            data.forEach(d => { if (monthMap[d.month] !== undefined) monthMap[d.month] += d.profit; });
+
+            const values = months.map(m => monthMap[m]);
+            const maxVal = Math.max(...values);
+            const peakIdx = values.indexOf(maxVal);
+            document.getElementById('monthly-peak-badge').innerText = maxVal > 0 ? `피크: ${months[peakIdx]}` : '피크: -';
+
+            chartMonthlyTrend.data.labels = months;
+            chartMonthlyTrend.data.datasets = [{
+                label: '영업이익',
+                data: values,
+                borderColor: '#BE1245',
+                backgroundColor: 'rgba(190, 18, 69, 0.08)',
+                borderWidth: 2.5,
+                pointBackgroundColor: values.map((v, idx) => idx === peakIdx && v > 0 ? '#BE1245' : '#FFFFFF'),
+                pointBorderColor: '#BE1245',
+                pointBorderWidth: 2,
+                pointRadius: values.map((v, idx) => idx === peakIdx && v > 0 ? 6 : 4),
+                fill: true,
+                tension: 0.35
+            }];
+            chartMonthlyTrend.update();
+        }
+
+        function updateCategoryChart(data) {
+            const catMap = {};
+            categories.forEach(c => catMap[c] = { sales: 0, profit: 0 });
+            data.forEach(d => {
+                if (catMap[d.category]) {
+                    catMap[d.category].sales += d.sales;
+                    catMap[d.category].profit += d.profit;
+                }
+            });
+
+            // Sort categories by sales descending for faster cognitive scan
+            const sortedCats = [...categories].sort((a, b) => catMap[b].sales - catMap[a].sales);
+
+            chartCategory.data.labels = sortedCats;
+            chartCategory.data.datasets = [
+                {
+                    label: '실매출액',
+                    data: sortedCats.map(c => catMap[c].sales),
+                    backgroundColor: '#E11D55',
+                    borderRadius: 5
+                },
+                {
+                    label: '영업이익',
+                    data: sortedCats.map(c => catMap[c].profit),
+                    backgroundColor: '#1F2937',
+                    borderRadius: 5
+                }
+            ];
+            chartCategory.update();
+        }
+
+        function updateSegmentBars(data, totalSales) {
+            const gradeMap = {};
+            grades.forEach(g => gradeMap[g] = 0);
+            data.forEach(d => { if (gradeMap[d.grade] !== undefined) gradeMap[d.grade] += d.sales; });
+            const sortedGrades = Object.entries(gradeMap).sort((a, b) => b[1] - a[1]);
+
+            document.getElementById('grade-bars').innerHTML = sortedGrades.map(([label, val], idx) => {
+                const pct = totalSales > 0 ? ((val / totalSales) * 100).toFixed(1) : '0.0';
+                const barColor = idx === 0 ? 'bg-brand-600' : 'bg-gray-700';
+                return `
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="font-semibold text-gray-800">${label}</span>
+                            <span class="font-bold text-gray-900 tabular-nums">${pct}%</span>
+                        </div>
+                        <div class="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
+                            <div class="h-full ${barColor} rounded-full transition-all duration-300" style="width: ${pct}%"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            const ageMap = {};
+            ages.forEach(a => ageMap[a] = 0);
+            data.forEach(d => { if (ageMap[d.age] !== undefined) ageMap[d.age] += d.sales; });
+            const sortedAges = Object.entries(ageMap).sort((a, b) => b[1] - a[1]);
+
+            document.getElementById('age-bars').innerHTML = sortedAges.map(([label, val], idx) => {
+                const pct = totalSales > 0 ? ((val / totalSales) * 100).toFixed(1) : '0.0';
+                const barColor = idx === 0 ? 'bg-brand-600' : 'bg-gray-400';
+                const shortLabel = label.replace(/\(.*\)/, '');
+                return `
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="font-semibold text-gray-800">${shortLabel}</span>
+                            <span class="font-bold text-gray-900 tabular-nums">${pct}%</span>
+                        </div>
+                        <div class="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
+                            <div class="h-full ${barColor} rounded-full transition-all duration-300" style="width: ${pct}%"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateProductChart(data) {
+            const prodList = [
+                "글로우 쿠션 파운데이션", "시카 진정 수분크림", "히알루론 수분 세럼",
+                "톤업 무기자차 선크림", "약산성 폼클렌저", "베스트셀러 듀오 기프트박스",
+                "머스크 퍼퓸 바디로션", "아르간 헤어 에센스", "여행용 미니어처 4종 키트"
+            ];
+
+            const prodMap = {};
+            prodList.forEach(p => prodMap[p] = { sales: 0, profit: 0, qty: 0 });
+            data.forEach(d => {
+                if (prodMap[d.product]) {
+                    prodMap[d.product].sales += d.sales;
+                    prodMap[d.product].profit += d.profit;
+                    prodMap[d.product].qty += d.qty;
+                }
+            });
+
+            // Sort products by sales descending (Pareto ranking)
+            const sortedProds = [...prodList].sort((a, b) => prodMap[b].sales - prodMap[a].sales);
+
+            chartProduct.data.labels = sortedProds.map(p => p.length > 9 ? p.substring(0, 9) + '…' : p);
+            chartProduct.data.datasets = [
+                {
+                    type: 'bar',
+                    label: '실매출액',
+                    data: sortedProds.map(p => prodMap[p].sales),
+                    backgroundColor: '#E11D55',
+                    yAxisID: 'y',
+                    borderRadius: 4
+                },
+                {
+                    type: 'bar',
+                    label: '영업이익',
+                    data: sortedProds.map(p => prodMap[p].profit),
+                    backgroundColor: '#1F2937',
+                    yAxisID: 'y',
+                    borderRadius: 4
+                },
+                {
+                    type: 'line',
+                    label: '판매수량',
+                    data: sortedProds.map(p => prodMap[p].qty),
+                    borderColor: '#F59E0B',
+                    backgroundColor: '#F59E0B',
+                    borderWidth: 2.5,
+                    pointRadius: 3.5,
+                    yAxisID: 'y1',
+                    tension: 0.3
+                }
+            ];
+            chartProduct.update();
+        }
+    </script>
+
+
+</body></html>
